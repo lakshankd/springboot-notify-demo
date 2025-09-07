@@ -16,29 +16,44 @@ public class UserService {
     private static final Logger logger = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
-    private final SmsService smsService;
+    private final SmsSender smsSender;
 
     public UserDTO createUser(UserDTO userDTO) {
         try {
+            if (!userDTO.getConsentForSms()) {
+                logger.info("SMS consent not given for user: {}", userDTO.getFirstName());
+            }
+
+            // Normalize and validate phone
+            String normalizedPhone = userDTO.getPhoneNumber().replaceAll("[^0-9]", "");
+            if (normalizedPhone.startsWith("0")) {
+                normalizedPhone = "94" + normalizedPhone.substring(1);
+            }
+            if (!normalizedPhone.matches("^94[0-9]{9}$")) {
+                throw new UserCreationException("Invalid phone number format. Must be in 94XXXXXXXXX format.");
+            }
+
             User user = new User();
             user.setFirstName(userDTO.getFirstName());
             user.setLastName(userDTO.getLastName());
-            user.setPhoneNumber(userDTO.getPhoneNumber());
+            user.setPhoneNumber(normalizedPhone);
+            user.setConsentForSms(userDTO.getConsentForSms());
 
             User savedUser = userRepository.save(user);
 
-            // Send SMS after successful save
-            smsService.sendWelcomeSms(savedUser.getPhoneNumber());
+            if (userDTO.getConsentForSms()) {
+                smsSender.sendWelcomeSms(savedUser.getPhoneNumber());
+            }
 
             UserDTO responseDTO = new UserDTO();
             responseDTO.setFirstName(savedUser.getFirstName());
             responseDTO.setLastName(savedUser.getLastName());
             responseDTO.setPhoneNumber(savedUser.getPhoneNumber());
+            responseDTO.setConsentForSms(savedUser.getConsentForSms());
 
             return responseDTO;
-        }
-        catch (Exception e) {
-            logger.error("Error saving user to database: {}", e.getMessage(), e);
+        } catch (Exception e) {
+            logger.error("Error during user creation: {}", e.getMessage(), e);
             throw new UserCreationException("Failed to create user: " + e.getMessage());
         }
     }

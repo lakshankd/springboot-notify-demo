@@ -17,27 +17,24 @@ public class GlobalExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    //  Handle Validation Errors
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> hanldeValidationException(MethodArgumentNotValidException ex) {
+    public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach((error) -> {
             String fieldName = ((FieldError) error).getField();
             String errorMessage = error.getDefaultMessage();
             errors.put(fieldName, errorMessage);
         });
-        logger.error("Validation ErrorL {}", errors);
+        logger.error("Validation error: {}", errors);
         return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
     }
 
-    //  Handle custom user creation exception
     @ExceptionHandler(UserCreationException.class)
     public ResponseEntity<String> handleUserCreationException(UserCreationException ex) {
-        logger.error("User Creation Exception: {}", ex.getMessage(), ex);
-        return new ResponseEntity<>(ex.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        logger.error("User creation error: {}", ex.getMessage(), ex);
+        return new ResponseEntity<>(ex.getMessage(), HttpStatus.BAD_REQUEST);
     }
 
-    // Handle SMS sending exception (log but return 201 since user is created)
     @ExceptionHandler(SmsSendingException.class)
     public ResponseEntity<String> handleSmsSendingException(SmsSendingException ex) {
         logger.error("SMS sending error: {}", ex.getMessage(), ex);
@@ -46,10 +43,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleGeneralException(Exception ex) {
-        logger.error("Unexpected Exception: {}", ex.getMessage(), ex);
-        return new ResponseEntity<>("An unexpected error occurred. Please try again.", HttpStatus.INTERNAL_SERVER_ERROR);
+        logger.error("Unexpected error: {}", ex.getMessage(), ex);
+        return new ResponseEntity<>("An unexpected error occurred.", HttpStatus.INTERNAL_SERVER_ERROR);
     }
-
-
 
 }
